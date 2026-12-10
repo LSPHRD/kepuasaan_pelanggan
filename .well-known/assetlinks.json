@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.workers.lingkarsuksesproperti_hrd.portal_bellagio.twa",
+      "sha256_cert_fingerprints": [
+        "49:95:C5:55:4B:8A:5E:B3:50:E3:2E:D1:25:53:75:79:93:D3:CD:A4:2E:D5:CF:6C:60:58:F4:95:6E:57:9F:D1"
+      ]
+    }
+  }
+]
