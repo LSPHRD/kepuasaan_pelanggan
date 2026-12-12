@@ -14014,6 +14014,7 @@
 
     function handleOpenSecurityClearanceFromAlert(permitId) {
         closeTrCoordAlertModal();
+        window._activeSecurityTab = 'gate';
         if (typeof switchMenu === 'function') switchMenu('security_gate');
         setTimeout(function () {
             if (typeof openSecurityClearanceModal === 'function') {
@@ -16872,7 +16873,25 @@
         if (fnName === 'clearPermitBySecurity') {
             var sPId = payload.permitId;
             var act = payload.action || 'Clear';
-            var offName = payload.officerName || 'Hendro Gunawan (Posko Security)';
+            var offName = payload.officerName || 'Posko Security';
+            var secPin = String(payload.securityPin || '').trim();
+            if (secPin) {
+                var matchedSecUser = null;
+                var allMockUsers = PREVIEW_FALLBACK_DB.users || [];
+                for (var uSec = 0; uSec < allMockUsers.length; uSec++) {
+                    if (allMockUsers[uSec].Role === 'Security' && String(allMockUsers[uSec].PIN || '').trim() === secPin) {
+                        matchedSecUser = allMockUsers[uSec];
+                        break;
+                    }
+                }
+                if (!matchedSecUser && APP_STATE.currentUser && APP_STATE.currentUser.Role === 'Security' && String(APP_STATE.currentUser.PIN || '').trim() === secPin) {
+                    matchedSecUser = APP_STATE.currentUser;
+                }
+                if (!matchedSecUser) {
+                    return { success: false, message: 'PIN Petugas Security salah atau tidak terdaftar sebagai akun Security aktif.' };
+                }
+                offName = matchedSecUser.Full_Name || matchedSecUser.Username || offName;
+            }
             var sNotes = payload.notes || '';
             var sPhoto = payload.photoProof || '';
             var isCl = act === 'Clear';
@@ -16880,6 +16899,9 @@
             for (var si = 0; si < PREVIEW_FALLBACK_DB.permits.length; si++) {
                 if (PREVIEW_FALLBACK_DB.permits[si].Permit_ID === sPId) {
                     var curType = PREVIEW_FALLBACK_DB.permits[si].Permit_Type;
+                    if (curType === 'Izin Kerja') {
+                        return { success: false, message: 'Surat Izin Kerja (SIK) tidak menggunakan Buka/Tahan Palang Gerbang Barang.' };
+                    }
                     if (curType === 'Keluar Barang' && isCl && PREVIEW_FALLBACK_DB.permits[si].Finance_Status !== 'Approved') {
                         return {
                             success: false,
@@ -18973,7 +18995,9 @@
             for (var j = 0; j < pList.length; j++) {
                 var p = pList[j];
                 if (p.Overall_Status === 'Cancelled' || p.TR_Status === 'Cancelled') continue;
-                if (p.Permit_Type !== 'Izin Kerja' && p.TR_Status === 'Approved' && (!p.Security_Status || String(p.Security_Status).indexOf('Cleared') === -1) && p.Overall_Status !== 'Rejected') {
+                var secNotClearedOrHeld = (!p.Security_Status || (String(p.Security_Status).indexOf('Cleared') === -1 && p.Security_Status !== 'Rejected at Gate'));
+                var secFinReady = (p.Permit_Type !== 'Keluar Barang' || p.Finance_Status === 'Approved');
+                if (p.Permit_Type !== 'Izin Kerja' && p.TR_Status === 'Approved' && secFinReady && secNotClearedOrHeld && p.Overall_Status !== 'Rejected') {
                     count++;
                 }
             }
@@ -20573,9 +20597,12 @@
                 { id: 'profile', icon: '\uD83D\uDC64', label: lbl.profile, badge: 0 }
             ];
         } else if (role === 'Security') {
+            var secPending = (typeof getPermitPendingCountForRole === 'function')
+                ? getPermitPendingCountForRole('Security')
+                : ((APP_STATE.permitStats && APP_STATE.permitStats.approvedGate !== undefined) ? APP_STATE.permitStats.approvedGate : 0);
             menuConfig = [
                 { id: 'home', icon: '\uD83C\uDFE0', label: lbl.home, badge: 0 },
-                { id: 'security_gate', icon: '\uD83D\uDEE1\uFE0F', label: (lbl.securityGate || 'Posko Gerbang'), badge: 0 },
+                { id: 'security_gate', icon: '\uD83D\uDEE1\uFE0F', label: (lbl.securityGate || 'Posko Gerbang'), badge: secPending },
                 { id: 'profile', icon: '\uD83D\uDC64', label: lbl.profile, badge: 0 }
             ];
         } else if (role === 'Finance') {
@@ -26009,11 +26036,11 @@
             var filteredFin = filterAndSortPermits(baseList, 'finance');
             htmlOut = buildFinanceCardsHtml(filteredFin, currentFinancePermitTab === 'pending');
             updatePermitFilterDom('finance', filteredFin.length, baseList.length, htmlOut);
-        } else if (wsKey === 'gate') {
+        } else if (wsKey === 'gate' || wsKey === 'gate_sik') {
             baseList = getGatePermitsList(permits);
-            var filteredGate = filterAndSortPermits(baseList, 'gate');
+            var filteredGate = filterAndSortPermits(baseList, wsKey);
             htmlOut = (_activeSecurityTab === 'sik') ? buildSecuritySikMonitorCardsHtml(filteredGate) : buildGateCardsHtml(filteredGate);
-            updatePermitFilterDom('gate', filteredGate.length, baseList.length, htmlOut);
+            updatePermitFilterDom(wsKey, filteredGate.length, baseList.length, htmlOut);
         } else if (wsKey === 'eng') {
             baseList = getEngTabPermitsList(permits);
             var filteredEng = filterAndSortPermits(baseList, 'eng');
@@ -27622,7 +27649,33 @@
 
         // Public Verification Top Banner (Jika Dibuka Hasil Scan QR Code Kamera HP)
         if (isPublic) {
-            if (isFinanceRejected) {
+            var isPermCancelled = (p.Overall_Status === 'Cancelled' || p.TR_Status === 'Cancelled');
+            var isEngRejected = isWork && (p.Eng_Status === 'Rejected' || p.Overall_Status === 'Rejected_Engineering');
+            var isBmRejected = isWork && (p.BM_Status === 'Rejected' || p.Overall_Status === 'Rejected_BM');
+            var isBmApprovedSik = isWork && (p.BM_Status === 'Approved' || p.Overall_Status === 'Approved_Ready_Gate' || p.Overall_Status === 'Completed');
+
+            if (isPermCancelled) {
+                html += '<div style="background:linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);border:1.5px solid #ef4444;border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">';
+                html += '<div style="display:flex;align-items:center;gap:10px;"><span style="font-size:24px;">🚫</span><div>';
+                html += '<div style="font-weight:900;font-size:13.5px;color:#991b1b;">SURAT IZIN TELAH DIBATALKAN TENANT</div>';
+                html += '<div style="font-size:11.5px;color:#b91c1c;">Dokumen ini tidak berlaku dan tidak sah digunakan di area Bellagio Mall.</div>';
+                html += '</div></div></div>';
+            } else if (isEngRejected || isBmRejected) {
+                html += '<div style="background:linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);border:1.5px solid #ef4444;border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">';
+                html += '<div style="display:flex;align-items:center;gap:10px;"><span style="font-size:24px;">❌</span><div>';
+                html += '<div style="font-weight:900;font-size:13.5px;color:#991b1b;">' + (isBmRejected ? 'SIK DITOLAK BUILDING MANAGER (BM)' : 'SIK DITOLAK INSPEKSI ENGINEERING') + '</div>';
+                html += '<div style="font-size:11.5px;color:#b91c1c;">Alasan: ' + esc(isBmRejected ? (p.BM_Notes || '-') : (p.Eng_Inspection_Notes || '-')) + '</div>';
+                html += '</div></div></div>';
+            } else if (isWork && !isBmApprovedSik) {
+                var sikWaitLabel = (p.Eng_Status === 'Approved')
+                    ? 'MENUNGGU OTORISASI FINAL BUILDING MANAGER (BM)'
+                    : 'MENUNGGU INSPEKSI K3 DEPARTEMEN ENGINEERING';
+                html += '<div style="background:linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);border:1.5px solid #f59e0b;border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">';
+                html += '<div style="display:flex;align-items:center;gap:10px;"><span style="font-size:24px;">⏳</span><div>';
+                html += '<div style="font-weight:900;font-size:13.5px;color:#92400e;">SIK BELUM SAH: ' + sikWaitLabel + '</div>';
+                html += '<div style="font-size:11.5px;color:#b45309;">Pekerjaan belum boleh dimulai sebelum terbit pengesahan resmi Building Manager (BM).</div>';
+                html += '</div></div></div>';
+            } else if (isFinanceRejected) {
                 html += '<div style="background:linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);border:1.5px solid #ef4444;border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">';
                 html += '<div style="display:flex;align-items:center;gap:10px;">';
                 html += '<span style="font-size:24px;">🛑</span>';
@@ -27648,10 +27701,10 @@
                 html += '<span style="font-size:24px;">🛡️</span>';
                 html += '<div>';
                 html += '<div style="font-weight:900;font-size:13.5px;color:#065f46;letter-spacing:-0.2px;">DOKUMEN RESMI TERVERIFIKASI SAH</div>';
-                html += '<div style="font-size:11.5px;color:#047857;">Surat Izin telah disetujui resmi oleh TR Building Management The Bellagio Mall.</div>';
+                html += '<div style="font-size:11.5px;color:#047857;">' + (isWork ? 'Surat Izin Kerja telah disahkan Building Manager Bellagio Mall.' : 'Surat Izin telah disetujui resmi oleh TR Building Management The Bellagio Mall.') + '</div>';
                 html += '</div>';
                 html += '</div>';
-                if (!isCleared && (!isFinanceRequired || isFinanceApproved)) {
+                if (!isWork && !isCleared && (!isFinanceRequired || isFinanceApproved)) {
                     html += '<button type="button" class="btn-primary" style="background:#0d2137;color:#ffffff;font-size:12px;padding:7px 14px;border:none;" onclick="promptSecurityClearanceGate(\'' + p.Permit_ID + '\')">';
                     html += '<span>🛡️</span> <span>Petugas Posko: Clearance Gerbang</span>';
                     html += '</button>';
@@ -28154,7 +28207,9 @@
                 }
                 if (!exists) APP_STATE.permits.unshift(p);
 
-                if (p.TR_Status === 'Approved') {
+                if (p.Overall_Status === 'Cancelled' || p.TR_Status === 'Cancelled') {
+                    showPublicPermitStatusModal(p, 'cancelled');
+                } else if (p.TR_Status === 'Approved') {
                     // Jika sudah disetujui TR: Langsung Tampilkan PDF Resmi A4 Berlogo LSP
                     openPermitOfficialPdfModal(p.Permit_ID, true);
                 } else if (p.TR_Status === 'Pending') {
@@ -28173,7 +28228,13 @@
      */
     function showPublicPermitStatusModal(p, statusType) {
         var html = '<div style="text-align:center;padding:16px 8px;">';
-        if (statusType === 'pending') {
+        if (statusType === 'cancelled') {
+            html += '<div style="font-size:52px;margin-bottom:8px;">🚫</div>';
+            html += '<h3 style="margin:0 0 6px 0;color:#b91c1c;font-size:18px;font-weight:900;">SURAT IZIN DIBATALKAN</h3>';
+            html += '<div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:12px;padding:14px;font-size:12.5px;color:#991b1b;line-height:1.5;margin-bottom:16px;text-align:left;">';
+            html += 'Surat Izin <strong>#' + esc(p.Permit_ID) + '</strong> telah <strong>dibatalkan</strong> oleh Tenant/Manajemen sehingga tidak sah digunakan di area Bellagio Mall.';
+            html += '</div>';
+        } else if (statusType === 'pending') {
             html += '<div style="font-size:52px;margin-bottom:8px;">⏳</div>';
             html += '<h3 style="margin:0 0 6px 0;color:#d97706;font-size:18px;font-weight:900;">SURAT IZIN MENUNGGU APPROVAL TR</h3>';
             html += '<div style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:14px;font-size:12.5px;color:#92400e;line-height:1.5;margin-bottom:16px;text-align:left;">';
@@ -28214,7 +28275,7 @@
 
         html += '<div class="form-group" style="margin-bottom:16px;">';
         html += '<input type="password" id="gateOfficerPinInput" class="form-input" maxlength="6" style="text-align:center;font-size:24px;letter-spacing:10px;font-weight:900;border-radius:12px;padding:12px;width:100%;box-sizing:border-box;" placeholder="••••" autofocus>';
-        html += '<div style="font-size:11px;color:#94a3b8;margin-top:6px;">PIN Default Petugas: 1234</div>';
+        html += '<div style="font-size:11px;color:#64748b;margin-top:6px;">Gunakan PIN pribadi akun Security Anda (Chief / Danru / Loading Dock)</div>';
         html += '</div>';
 
         html += '<div style="display:flex;gap:10px;">';
@@ -28230,21 +28291,21 @@
         var pinEl = document.getElementById('gateOfficerPinInput');
         var pin = pinEl ? pinEl.value.trim() : '';
         if (!pin) {
-            showToast('Silakan masukkan PIN Security.', true);
-            return;
-        }
-        if (pin !== '1234') {
-            showToast('PIN Security salah.', true);
+            showToast('Silakan masukkan PIN Petugas Security Anda.', true);
             return;
         }
 
+        var loggedOfficer = (APP_STATE.currentUser && APP_STATE.currentUser.Role === 'Security')
+            ? (APP_STATE.currentUser.Full_Name || APP_STATE.currentUser.Username || 'Posko Security')
+            : '';
+
         closeCustomModal();
-        var officerName = 'Hendro Gunawan (Posko Security)';
-        showToast('Memproses clearance gerbang...', 'info');
+        showToast('Memverifikasi PIN Security & clearance gerbang...', 'info');
 
         callServer('clearPermitBySecurity', {
             permitId: permitId,
-            officerName: officerName,
+            officerName: loggedOfficer || 'Posko Security',
+            securityPin: pin,
             action: 'Clear',
             notes: 'Clearance langsung via scan barcode di pos gerbang.',
             photoProof: ''
@@ -28258,11 +28319,11 @@
                     }
                 }
                 showSecurityGateClearanceAnimation(res.permit, function () {
-                    showToast('✅ Berhasil! Gerbang dibuka untuk izin #' + permitId);
+                    showToast('✅ Berhasil! Gerbang dibuka oleh ' + (res.permit.Security_Cleared_By || 'Posko Security') + ' untuk izin #' + permitId);
                     openPermitOfficialPdfModal(permitId, true);
                 });
             } else {
-                showToast(res && res.message ? res.message : 'Gagal clearance.', true);
+                showToast((res && res.message) ? res.message : 'PIN Security salah atau gagal clearance.', true);
             }
         });
     }
@@ -29363,6 +29424,19 @@
         renderSecurityGateWorkspace();
     }
 
+    function setSecuritySikQuickValidityFilter(statusKey) {
+        var st = getPermitFilterState('gate_sik');
+        st.status = statusKey || 'ALL';
+        var sel = document.getElementById('permitStatusFilter_gate_sik');
+        if (sel) sel.value = st.status;
+        var pills = document.querySelectorAll('.sec-sik-quick-pill');
+        for (var i = 0; i < pills.length; i++) {
+            var k = pills[i].getAttribute('data-status') || 'ALL';
+            pills[i].classList.toggle('active', k === st.status);
+        }
+        applyPermitFilterOnly('gate_sik');
+    }
+
     function splitSecurityPermitsLists(permits) {
         var gateGoods = [];
         var sikApproved = [];
@@ -29373,10 +29447,6 @@
             if (p.Permit_Type === 'Izin Kerja') {
                 if (p.BM_Status === 'Approved' || p.Overall_Status === 'Approved_Ready_Gate' || p.Overall_Status === 'Completed') {
                     sikApproved.push(p);
-                }
-            } else if (p.Permit_Type === 'Keluar Barang') {
-                if (p.Finance_Status === 'Approved' && p.TR_Status === 'Approved') {
-                    gateGoods.push(p);
                 }
             } else if (p.TR_Status === 'Approved') {
                 gateGoods.push(p);
@@ -29392,14 +29462,29 @@
         var sikMonitorPermits = splitLists.sikApproved;
 
         var waitingCount = gateGoodsPermits.filter(function (p) {
-            return String(p.Security_Status || '').indexOf('Cleared') === -1;
+            var notCleared = (String(p.Security_Status || '').indexOf('Cleared') === -1 && p.Security_Status !== 'Rejected at Gate');
+            var finReady = (p.Permit_Type !== 'Keluar Barang' || p.Finance_Status === 'Approved');
+            return notCleared && finReady;
         }).length;
 
         var clearedCount = gateGoodsPermits.filter(function (p) {
             return String(p.Security_Status || '').indexOf('Cleared') !== -1;
         }).length;
 
+        var sikActiveCount = 0;
+        var sikExpiringCount = 0;
+        var sikExpiredCount = 0;
+        for (var sc = 0; sc < sikMonitorPermits.length; sc++) {
+            var sv = getPermitValidityInfo(sikMonitorPermits[sc]);
+            if (sv.state === 'expired') sikExpiredCount++;
+            else if (sv.isActive) {
+                sikActiveCount++;
+                if (sv.isExpiringSoon) sikExpiringCount++;
+            }
+        }
+
         var activeTabList = (_activeSecurityTab === 'sik') ? sikMonitorPermits : gateGoodsPermits;
+        var gateWsKey = (_activeSecurityTab === 'sik') ? 'gate_sik' : 'gate';
 
         var html = '<div class="workspace-card">';
         html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">';
@@ -29423,8 +29508,8 @@
         html += '</div>';
 
         html += '<div style="background:#f5f3ff;border:1.5px solid #c4b5fd;border-radius:14px;padding:12px;text-align:center;">';
-        html += '<div style="font-size:11px;font-weight:800;color:#6d28d9;text-transform:uppercase;">Pantau SIK (Sah BM)</div>';
-        html += '<div style="font-size:22px;font-weight:900;color:#7c3aed;margin-top:2px;">' + sikMonitorPermits.length + '</div>';
+        html += '<div style="font-size:11px;font-weight:800;color:#6d28d9;text-transform:uppercase;">SIK Aktif / Total</div>';
+        html += '<div style="font-size:22px;font-weight:900;color:#7c3aed;margin-top:2px;">' + sikActiveCount + ' <span style="font-size:13px;color:#64748b;font-weight:700;">/ ' + sikMonitorPermits.length + '</span></div>';
         html += '</div>';
         html += '</div>';
 
@@ -29438,7 +29523,17 @@
         html += '</button>';
         html += '</div>';
 
-        var filteredGate = filterAndSortPermits(activeTabList, 'gate');
+        if (_activeSecurityTab === 'sik') {
+            var curSikSt = getPermitFilterState('gate_sik').status || 'ALL';
+            html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">';
+            html += '<button type="button" class="decision-preset-pill sec-sik-quick-pill' + (curSikSt === 'ALL' ? ' active' : '') + '" data-status="ALL" style="font-weight:800;' + (curSikSt === 'ALL' ? 'background:#0f172a;color:#ffffff;border-color:#0f172a;' : '') + '" onclick="setSecuritySikQuickValidityFilter(\'ALL\')">📋 Semua (' + sikMonitorPermits.length + ')</button>';
+            html += '<button type="button" class="decision-preset-pill sec-sik-quick-pill' + (curSikSt === 'validity_active' ? ' active' : '') + '" data-status="validity_active" style="font-weight:800;' + (curSikSt === 'validity_active' ? 'background:#059669;color:#ffffff;border-color:#059669;' : 'background:#f0fdf4;color:#166534;border-color:#86efac;') + '" onclick="setSecuritySikQuickValidityFilter(\'validity_active\')">🟢 Aktif Berlaku (' + sikActiveCount + ')</button>';
+            html += '<button type="button" class="decision-preset-pill sec-sik-quick-pill' + (curSikSt === 'validity_expiring' ? ' active' : '') + '" data-status="validity_expiring" style="font-weight:800;' + (curSikSt === 'validity_expiring' ? 'background:#d97706;color:#ffffff;border-color:#d97706;' : 'background:#fffbeb;color:#92400e;border-color:#fcd34d;') + '" onclick="setSecuritySikQuickValidityFilter(\'validity_expiring\')">🟠 Habis Hari Ini / H-1 (' + sikExpiringCount + ')</button>';
+            html += '<button type="button" class="decision-preset-pill sec-sik-quick-pill' + (curSikSt === 'validity_expired' ? ' active' : '') + '" data-status="validity_expired" style="font-weight:800;' + (curSikSt === 'validity_expired' ? 'background:#dc2626;color:#ffffff;border-color:#dc2626;' : 'background:#fef2f2;color:#b91c1c;border-color:#fca5a5;') + '" onclick="setSecuritySikQuickValidityFilter(\'validity_expired\')">🔴 Kedaluwarsa (' + sikExpiredCount + ')</button>';
+            html += '</div>';
+        }
+
+        var filteredGate = filterAndSortPermits(activeTabList, gateWsKey);
 
         var secFilterOpts = (_activeSecurityTab === 'sik')
             ? [
@@ -29458,7 +29553,7 @@
                 { val: 'rejected', label: '🛑 Ditahan / Ditolak' }
             ];
 
-        html += buildPermitFilterBarHtml('gate', {
+        html += buildPermitFilterBarHtml(gateWsKey, {
             totalCount: activeTabList.length,
             shownCount: filteredGate.length,
             showTypeFilter: (_activeSecurityTab === 'gate'),
@@ -29469,7 +29564,7 @@
         });
 
         // Container Kartu Antrean / Monitoring SIK
-        html += '<div id="permitCardsContainer_gate">';
+        html += '<div id="permitCardsContainer_' + gateWsKey + '">';
         html += (_activeSecurityTab === 'sik') ? buildSecuritySikMonitorCardsHtml(filteredGate) : buildGateCardsHtml(filteredGate);
         html += '</div>';
 
@@ -29832,7 +29927,7 @@
     function submitSecurityClearanceForm(permitId) {
         var notesEl = document.getElementById('securityNotesInput');
         var notes = notesEl ? notesEl.value.trim() : 'Pemeriksaan fisik sesuai permohonan.';
-        var officer = APP_STATE.currentUser ? APP_STATE.currentUser.Full_Name : 'Hendro Gunawan (Posko Security)';
+        var officer = (APP_STATE.currentUser && (APP_STATE.currentUser.Full_Name || APP_STATE.currentUser.Username)) || 'Posko Security';
 
         closeCustomModal();
         showToast('Memproses clearance gerbang...', 'info');
@@ -29925,7 +30020,7 @@
     function submitSecurityRejectForm(permitId) {
         var reasonEl = document.getElementById('securityRejectReasonInput');
         var reason = reasonEl ? reasonEl.value.trim() : 'Fisik barang tidak sesuai.';
-        var officer = APP_STATE.currentUser ? APP_STATE.currentUser.Full_Name : 'Hendro Gunawan (Posko Security)';
+        var officer = (APP_STATE.currentUser && (APP_STATE.currentUser.Full_Name || APP_STATE.currentUser.Username)) || 'Posko Security';
 
         closeCustomModal();
         showToast('Mencatat penolakan gerbang...', 'info');
