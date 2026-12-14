@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bellagio-portal-v1.3.13';
+const CACHE_NAME = 'bellagio-portal-v1.3.14';
 const PRECACHE_URLS = [
   './',
   './index.html',
