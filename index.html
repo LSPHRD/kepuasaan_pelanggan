@@ -22351,12 +22351,18 @@
             html += '</div>';
         }
 
-        // v1.0.71: Milestone Pengecekan Awal & Estimasi Biaya (Untuk Pekerjaan Ada Biaya / Perlu Cek Awal)
-        if ((tk.Cost_Type === 'Ada Biaya' || tk.Cost_Type === 'Perlu Cek Awal') && (tk.Initial_Inspection_At || tk.Quotation_Amount || currentStatus === 'Pengecekan Awal' || currentStatus === 'Menunggu Review TR')) {
-            var isInspDone = Boolean(tk.Initial_Inspection_At || tk.Quotation_Amount);
+        // v1.0.71: Milestone Pengecekan Awal & Estimasi Biaya (Untuk Pekerjaan Ada Biaya / Perlu Cek Awal, atau yang pernah cek awal meski Rp 0)
+        if ((tk.Cost_Type === 'Ada Biaya' || tk.Cost_Type === 'Perlu Cek Awal' || tk.Initial_Inspection_At) && (tk.Initial_Inspection_At || (tk.Quotation_Amount !== '' && tk.Quotation_Amount !== undefined && tk.Quotation_Amount !== null) || currentStatus === 'Pengecekan Awal' || currentStatus === 'Menunggu Review TR')) {
+            var isInspDone = Boolean(tk.Initial_Inspection_At || (tk.Quotation_Amount !== '' && tk.Quotation_Amount !== undefined && tk.Quotation_Amount !== null));
             var inspPinCls = isInspDone ? 'done' : 'current';
             var inspTime = tk.Initial_Inspection_At ? ('🕒 ' + esc(tk.Initial_Inspection_At)) : '⏳ Sedang Dilakukan';
-            var qFormatted = tk.Quotation_Amount ? (' • <span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:4px;font-weight:800;">Rp ' + formatRupiah(tk.Quotation_Amount) + '</span>') : '';
+            var hasAmtVal = (tk.Quotation_Amount !== '' && tk.Quotation_Amount !== undefined && tk.Quotation_Amount !== null);
+            var isZeroAmt = (String(tk.Quotation_Amount) === '0');
+            var qFormatted = hasAmtVal
+                ? (isZeroAmt
+                    ? ' • <span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:4px;font-weight:800;">Rp 0 (Gratis / FOC)</span>'
+                    : (' • <span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:4px;font-weight:800;">Rp ' + formatRupiah(tk.Quotation_Amount) + '</span>'))
+                : '';
 
             html += '<div class="bellagio-stepper-item">';
             html += '<div class="bellagio-stepper-line"></div>';
@@ -23657,15 +23663,16 @@
                 html += '<div class="form-grid">';
                 html += '<div>';
                 html += '<label class="form-label" style="font-size:11px;font-weight:700;color:#92400e;">Estimasi Nominal Biaya (Rp) *</label>';
-                html += '<input type="text" inputmode="numeric" id="deptQuotationAmount_' + esc(tid) + '" class="form-input" style="padding:8px;font-size:13px;font-weight:800;color:#b45309;" value="" placeholder="Contoh: 150.000" oninput="formatRupiahInput(this)">';
+                html += '<input type="text" inputmode="numeric" id="deptQuotationAmount_' + esc(tid) + '" class="form-input" style="padding:8px;font-size:13px;font-weight:800;color:#b45309;" value="" placeholder="Contoh: 150.000 (atau 0 jika gratis)" oninput="formatRupiahInput(this); updateDeptInspectionBtnLabel(\'' + esc(tid) + '\')">';
+                html += '<div style="margin-top:6px;"><button type="button" style="background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="setDeptInspectionZeroCost(\'' + esc(tid) + '\')">⚡ Tidak Ada Biaya (Rp 0 / Gratis)</button></div>';
                 html += '</div>';
                 html += '<div>';
                 html += '<label class="form-label" style="font-size:11px;font-weight:700;color:#92400e;">Rincian Kerusakan &amp; Sparepart *</label>';
-                html += '<input type="text" id="deptQuotationDetails_' + esc(tid) + '" class="form-input" style="padding:8px;font-size:12.5px;" value="" placeholder="Contoh: Penggantian Kapasitor Outdoor 35uF + Pembersihan">';
+                html += '<input type="text" id="deptQuotationDetails_' + esc(tid) + '" class="form-input" style="padding:8px;font-size:12.5px;" value="" placeholder="Contoh: Pembersihan / Penyetelan ringan (tanpa ganti part)">';
                 html += '</div>';
                 html += '</div>';
                 html += '<div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">';
-                html += '<span style="font-size:11px;color:#92400e;font-style:italic;">* Isi nominal dan rincian lalu klik tombol kirim ke TR.</span>';
+                html += '<span style="font-size:11px;color:#92400e;font-style:italic;">* Isi nominal (ketik 0 jika gratis) dan rincian lalu kirim.</span>';
                 html += '<button type="button" id="btnSubmitInspection_' + esc(tid) + '" class="btn-primary" style="background:#d97706;border-color:#b45309;padding:8px 16px;font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s;" onclick="submitDeptInspectionQuotation(\'' + esc(tid) + '\')">';
                 html += '📨 Kirim Estimasi Biaya ke TR';
                 html += '</button>';
@@ -24551,17 +24558,51 @@
     }
 
     // v1.0.71 Helper functions for Initial Inspection & Quotation Approval
+    function normalizeRupiahDigits(val) {
+        if (val === 0) return '0';
+        var digits = String(val || '').replace(/[^0-9]/g, '');
+        if (!digits) return '';
+        var stripped = digits.replace(/^0+/, '');
+        return stripped || '0';
+    }
+
     function formatRupiah(val) {
-        if (!val && val !== 0) return '';
-        var num = String(val).replace(/[^0-9]/g, '').replace(/^0+/, '');
+        var num = normalizeRupiahDigits(val);
         if (!num) return '';
+        if (num === '0') return '0';
         return num.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
     function formatRupiahInput(el) {
         if (!el) return;
-        var raw = el.value.replace(/[^0-9]/g, '').replace(/^0+/, '');
+        var raw = normalizeRupiahDigits(el.value);
         el.value = formatRupiah(raw);
+    }
+
+    function updateDeptInspectionBtnLabel(ticketId) {
+        var amtEl = document.getElementById('deptQuotationAmount_' + ticketId);
+        var btn = document.getElementById('btnSubmitInspection_' + ticketId);
+        if (!btn) return;
+        var raw = amtEl ? normalizeRupiahDigits(amtEl.value) : '';
+        if (raw === '0') {
+            btn.innerHTML = '⚡ Konfirmasi Tanpa Biaya (Rp 0) &amp; Lanjut Kerja';
+            btn.style.background = '#059669';
+            btn.style.borderColor = '#047857';
+        } else {
+            btn.innerHTML = '📨 Kirim Estimasi Biaya ke TR';
+            btn.style.background = '#d97706';
+            btn.style.borderColor = '#b45309';
+        }
+    }
+
+    function setDeptInspectionZeroCost(ticketId) {
+        var amtEl = document.getElementById('deptQuotationAmount_' + ticketId);
+        var detEl = document.getElementById('deptQuotationDetails_' + ticketId);
+        if (amtEl) amtEl.value = '0';
+        updateDeptInspectionBtnLabel(ticketId);
+        if (detEl && !detEl.value.trim()) {
+            detEl.focus();
+        }
     }
 
     function buildTenantQuotationBoxHtml(tk) {
@@ -24629,13 +24670,13 @@
         var namesEl = document.getElementById('deptCrewNames_' + ticketId);
         var btn = document.getElementById('btnSubmitInspection_' + ticketId);
 
-        var amountRaw = amtEl ? amtEl.value.replace(/[^0-9]/g, '').replace(/^0+/, '') : '';
+        var amountRaw = amtEl ? normalizeRupiahDigits(amtEl.value) : '';
         var details = detEl ? detEl.value.trim() : '';
         var crewCount = countEl ? countEl.value.trim() : '1';
         var crewNames = namesEl ? namesEl.value.trim() : '';
 
-        if (!amountRaw || parseInt(amountRaw, 10) <= 0) {
-            showToast('Mohon isi nominal estimasi biaya perbaikan.', true);
+        if (!amountRaw || isNaN(parseInt(amountRaw, 10)) || parseInt(amountRaw, 10) < 0) {
+            showToast('Mohon isi nominal estimasi biaya (ketik 0 jika tidak ada biaya).', true);
             if (amtEl) amtEl.focus();
             return;
         }
