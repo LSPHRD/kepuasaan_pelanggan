@@ -20317,7 +20317,7 @@
             tenant_permits: { ID: '\uD83D\uDCD1 Surat Izin Tenant & Gate Pass', EN: '\uD83D\uDCD1 Tenant Permits & Gate Pass', ZH: '\uD83D\uDCD1 \u79DF\u6237\u8BB8\u53EF\u8BC1\u4E0E\u653E\u884C\u5355' },
             tr_permits: { ID: '\uD83D\uDCD1 Approval & Monitoring Surat Izin', EN: '\uD83D\uDCD1 Permit Approval & Gate Monitor', ZH: '\uD83D\uDCD1 \u8BB8\u53EF\u8BC1\u5BA1\u6279\u4E0E\u653E\u884C\u76D1\u63A7' },
             finance_permits: { ID: '\uD83D\uDCB0 Approval Izin & Finansial', EN: '\uD83D\uDCB0 Finance Permit Approval', ZH: '\uD83D\uDCB0 \u8D22\u52A1\u5BA1\u6279\u4E0E\u653E\u884C' },
-            eng_permits: { ID: '👷‍♂️ Inspeksi SIK Lapangan (Engineering)', EN: '👷‍♂️ Engineering SIK Inspection', ZH: '👷‍♂️ 工程现场勘验' },
+            eng_permits: { ID: '📋 Inspeksi SIK (Engineering / Operation)', EN: '📋 SIK Inspection (Eng / Ops)', ZH: '📋 施工许可现场勘验' },
             bm_permits: { ID: '👑 Otorisasi Final SIK (BM)', EN: '👑 BM Final SIK Authorization', ZH: '👑 物业总经理许可终审' },
             security_gate: { ID: '\uD83D\uDEE1\uFE0F Posko Security Clearance & Gerbang', EN: '\uD83D\uDEE1\uFE0F Security Gate Clearance', ZH: '\uD83D\uDEE1\uFE0F \u5B89\u4FDD\u95E8\u5C97\u653E\u884C' }
         };
@@ -26610,9 +26610,9 @@
                 } else if (isIzinKerja && isBmPending) {
                     html += '<span class="status-badge" style="background:#f3e8ff;color:#6b21a8;border:1.5px solid #c084fc;font-weight:800;">👑 Menunggu Approval BM</span>';
                 } else if (isIzinKerja && isEngAssigned) {
-                    html += '<span class="status-badge" style="background:#e0f2fe;color:#0369a1;border:1.5px solid #38bdf8;font-weight:800;">👷‍♂️ Cek Fisik: ' + esc(it.Eng_Assigned_PIC) + '</span>';
+                    html += '<span class="status-badge" style="background:#e0f2fe;color:#0369a1;border:1.5px solid #38bdf8;font-weight:800;">' + (getSikInspectDept(it) === 'Operation' ? '🏢' : '👷‍♂️') + ' Cek Fisik (' + esc(getSikInspectDept(it)) + '): ' + esc(it.Eng_Assigned_PIC) + '</span>';
                 } else if (isIzinKerja && isEngPending) {
-                    html += '<span class="status-badge" style="background:#e0f2fe;color:#0369a1;border:1.5px solid #38bdf8;font-weight:800;">👷‍♂️ Menunggu Cek Engineering</span>';
+                    html += '<span class="status-badge" style="background:' + (getSikInspectDept(it) === 'Operation' ? '#f0fdf4' : '#e0f2fe') + ';color:' + (getSikInspectDept(it) === 'Operation' ? '#166534' : '#0369a1') + ';border:1.5px solid ' + (getSikInspectDept(it) === 'Operation' ? '#86efac' : '#38bdf8') + ';font-weight:800;">' + (getSikInspectDept(it) === 'Operation' ? '🏢 Menunggu Cek Operation' : '👷‍♂️ Menunggu Cek Engineering') + '</span>';
                 } else if (isKeluarBarang && isFinPending) {
                     html += '<span class="status-badge" style="background:#fffbeb;color:#b45309;border:1.5px solid #fcd34d;font-weight:800;">💰 Menunggu Kliring Finance</span>';
                 } else if (isTrPending) {
@@ -26669,11 +26669,11 @@
                         html += 'Disetujui TR: <strong>' + esc(it.TR_Approved_By) + '</strong> • Siap clearance pos gerbang';
                     }
                 } else if (isIzinKerja && isBmPending) {
-                    html += 'Disetujui Engineering (' + esc(it.Eng_Approved_By || 'Inspeksi Fisik') + ') • <strong>Menunggu Otorisasi Final BM</strong>';
+                    html += 'Disetujui ' + esc(getSikInspectDept(it)) + ' (' + esc(it.Eng_Approved_By || 'Inspeksi Fisik') + ') • <strong>Menunggu Otorisasi Final BM</strong>';
                 } else if (isIzinKerja && isEngAssigned) {
-                    html += 'Disetujui TR Desk • <strong>Petugas Cek: ' + esc(it.Eng_Assigned_PIC) + '</strong> (Sedang inspeksi lapangan)';
+                    html += 'Disetujui TR Desk • <strong>Petugas Cek (' + esc(getSikInspectDept(it)) + '): ' + esc(it.Eng_Assigned_PIC) + '</strong> (Sedang inspeksi lapangan)';
                 } else if (isIzinKerja && isEngPending) {
-                    html += 'Disetujui TR Desk • <strong>Menunggu penugasan &amp; cek fisik Engineering</strong>';
+                    html += 'Disetujui TR Desk • <strong>Menunggu penugasan &amp; cek fisik ' + esc(getSikInspectDept(it)) + '</strong>';
                 } else if (isKeluarBarang && isFinPending) {
                     html += 'Disetujui TR Desk • <strong>Menunggu kliring bebas tunggakan Finance</strong>';
                 } else if (isResubmitted) {
@@ -27001,6 +27001,35 @@
             ];
         }
         return engList;
+    }
+
+    function getSikInspectDept(p) {
+        return (p && String(p.Eng_Inspection_Dept || '').trim() === 'Operation') ? 'Operation' : 'Engineering';
+    }
+
+    function getOperationTeamList() {
+        var rawList = (APP_STATE.teamCatalog && APP_STATE.teamCatalog.length > 0) ? APP_STATE.teamCatalog : [];
+        var opsList = [];
+        for (var i = 0; i < rawList.length; i++) {
+            var m = rawList[i];
+            if (!m || !m.Full_Name) continue;
+            var dept = String(m.Department || '').trim().toLowerCase();
+            if (dept.indexOf('operat') !== -1 || dept.indexOf('housekeep') !== -1 || dept.indexOf('security') !== -1 || dept.indexOf('clean') !== -1 || dept.indexOf('pest') !== -1) {
+                opsList.push(m);
+            }
+        }
+        if (opsList.length === 0) {
+            opsList = [
+                { Staff_ID: 'OPS-001', Full_Name: 'Pak Alvin (Operation)', Position: 'Operation Lead / Supervisor', Department: 'Operation' },
+                { Staff_ID: 'STF-004', Full_Name: 'Siti Rahma', Position: 'Housekeeping Team Leader', Department: 'Housekeeping' },
+                { Staff_ID: 'STF-006', Full_Name: 'Hendro Gunawan', Position: 'Chief Security & Loading Dock', Department: 'Security' }
+            ];
+        }
+        return opsList;
+    }
+
+    function getInspectionTeamListForDept(dept) {
+        return dept === 'Operation' ? getOperationTeamList() : getEngineeringTeamList();
     }
 
     /**
@@ -27966,22 +27995,25 @@
         html += '</div>';
         html += '</div>';
 
-        // 3. Departemen Engineering & BM (Khusus Izin Kerja / SIK v1.0.86)
+        // 3. Departemen Engineering / Operation & BM (Khusus Izin Kerja / SIK v1.0.86)
         if (isIzinKerja) {
-            // Kolom 3: Engineering Cek Lapangan
+            var pdfDept = getSikInspectDept(p);
+            var pdfDeptShort = (pdfDept === 'Operation') ? 'OPS' : 'ENG';
+            var pdfDeptIcon = (pdfDept === 'Operation') ? '🏢' : '👷‍♂️';
+            // Kolom 3: Engineering / Operation Cek Lapangan
             html += '<div class="pdf-sig-col">';
-            html += '<div class="pdf-sig-role">Departemen Engineering (Inspeksi Fisik)</div>';
+            html += '<div class="pdf-sig-role">Departemen ' + esc(pdfDept) + ' (Inspeksi Fisik)</div>';
             html += '<div class="pdf-sig-stamp-wrap">';
             if (p.Eng_Status === 'Approved') {
-                html += '<div class="pdf-digital-stamp engineering">👷‍♂️ APPROVED ENG<br><span style="font-size:7px;">[K3 &amp; FISIK LAYAK]</span><br><span style="font-size:6.5px;">' + esc(p.Eng_Approved_At || '') + '</span></div>';
+                html += '<div class="pdf-digital-stamp engineering">' + pdfDeptIcon + ' APPROVED ' + pdfDeptShort + '<br><span style="font-size:7px;">[K3 &amp; FISIK LAYAK]</span><br><span style="font-size:6.5px;">' + esc(p.Eng_Approved_At || '') + '</span></div>';
             } else if (p.Eng_Status === 'Rejected') {
-                html += '<div class="pdf-digital-stamp rejected">❌ DITOLAK ENG<br><span style="font-size:7px;">' + esc(p.Eng_Inspection_Notes || 'Tidak Layak K3') + '</span></div>';
+                html += '<div class="pdf-digital-stamp rejected">❌ DITOLAK ' + pdfDeptShort + '<br><span style="font-size:7px;">' + esc(p.Eng_Inspection_Notes || 'Tidak Layak K3') + '</span></div>';
             } else {
-                html += '<div style="font-size:10px;color:#d97706;border:1px dashed #fcd34d;padding:4px 6px;border-radius:6px;">MENUNGGU CEK ENG</div>';
+                html += '<div style="font-size:10px;color:#d97706;border:1px dashed #fcd34d;padding:4px 6px;border-radius:6px;">MENUNGGU CEK ' + pdfDeptShort + '</div>';
             }
             html += '</div>';
             html += '<div>';
-            html += '<div class="pdf-sig-name">' + esc(p.Eng_Assigned_PIC || p.Eng_Approved_By || 'Engineering Dept') + '</div>';
+            html += '<div class="pdf-sig-name">' + esc(p.Eng_Assigned_PIC || p.Eng_Approved_By || (pdfDept + ' Dept')) + '</div>';
             html += '<div class="pdf-sig-date">' + esc(p.Eng_Approved_At || 'Pemeriksaan Lapangan') + '</div>';
             html += '</div>';
             html += '</div>';
@@ -28586,17 +28618,18 @@
 
                     var isSik = (p.Permit_Type === 'Izin Kerja');
                     if (isSik) {
+                        var pDept = getSikInspectDept(p);
                         if (p.Eng_Assigned_PIC) {
                             html += '<div style="margin-bottom:10px;padding:6px 10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;font-size:11.5px;color:#0369a1;display:flex;align-items:center;gap:6px;">';
-                            html += '<span>👷‍♂️</span> <span>Petugas Lapangan Engineering: <strong>' + esc(p.Eng_Assigned_PIC) + '</strong></span>';
+                            html += '<span>' + (pDept === 'Operation' ? '🏢' : '👷‍♂️') + '</span> <span>Petugas Lapangan ' + esc(pDept) + ': <strong>' + esc(p.Eng_Assigned_PIC) + '</strong></span>';
                             html += '</div>';
                         } else {
                             html += '<div style="margin-bottom:10px;padding:6px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:11.5px;color:#64748b;display:flex;align-items:center;gap:6px;">';
-                            html += '<span>🔍</span> <span>Pemeriksaan Lapangan: <em>Diteruskan ke Admin Engineering untuk penunjukan petugas &amp; cek K3</em></span>';
+                            html += '<span>🔍</span> <span>Pemeriksaan Lapangan: <em>Akan diteruskan ke Departemen Engineering atau Operation (sesuai jenis kerja)</em></span>';
                             html += '</div>';
                         }
                     }
-                    var approveBtnLabel = isSik ? 'Verifikasi &amp; Teruskan ke Engineering' : 'Setujui Izin (Approve TR)';
+                    var approveBtnLabel = isSik ? 'Verifikasi &amp; Pilih Dept Cek SIK' : 'Setujui Izin (Approve TR)';
                     var approveBtnIcon = isSik ? '📨' : '✅';
 
                     html += '<div class="gate-action-btn-row">';
@@ -28610,14 +28643,8 @@
                     } else {
                         html += '<span style="font-size:11px;font-weight:700;color:#6d28d9;background:#f5f3ff;border:1px solid #c4b5fd;padding:5px 10px;border-radius:8px;">👁️ Menunggu Verifikasi TR (Mode Pelihat BM)</span>';
                     }
-                    html += '<button type="button" class="btn-primary" style="background:#0284c7;font-size:12px;" onclick="renderPermitTrackingTimelineModal(\'' + p.Permit_ID + '\')">';
-                    html += '<span>⏱️</span> <span>Tracking</span>';
-                    html += '</button>';
-                    html += '<button type="button" class="btn-primary" style="background:#334155;font-size:12px;" onclick="openPermitOfficialPdfModal(\'' + p.Permit_ID + '\')">';
-                    html += '<span>📄</span> <span>PDF</span>';
-                    html += '</button>';
-                    html += '<button type="button" class="btn-primary" style="background:#0d2137;font-size:12px;" onclick="showDigitalEPassModal(\'' + p.Permit_ID + '\')">';
-                    html += '<span>👁️</span> <span>Preview E-Pass</span>';
+                    html += '<button type="button" class="btn-primary" style="background:#0f172a;font-size:12px;" onclick="openTrPermitActionSheet(\'' + esc(p.Permit_ID) + '\')">';
+                    html += '<span>⚙️</span> <span>Aksi &amp; Dokumen ▾</span>';
                     html += '</button>';
                     html += '</div>';
 
@@ -28658,6 +28685,9 @@
                     var isFinRejected = (ap.Finance_Status === 'Rejected' || ap.Overall_Status === 'Rejected_Finance');
                     var isFinPending = (ap.Permit_Type === 'Keluar Barang' && (!ap.Finance_Status || ap.Finance_Status === 'Pending'));
                     var isSik = (ap.Permit_Type === 'Izin Kerja');
+                    var apInspectDept = getSikInspectDept(ap);
+                    var apDeptShort = (apInspectDept === 'Operation') ? 'OPS' : 'ENG';
+                    var apDeptIcon = (apInspectDept === 'Operation') ? '🏢' : '👷‍♂️';
                     var isEngRej = isSik && (ap.Eng_Status === 'Rejected' || ap.Overall_Status === 'Rejected_Engineering');
                     var isBmRej = isSik && (ap.BM_Status === 'Rejected' || ap.Overall_Status === 'Rejected_BM');
                     var isBmApproved = isSik && (ap.BM_Status === 'Approved' || ap.Overall_Status === 'Approved_Ready_Gate' || ap.Overall_Status === 'Completed');
@@ -28680,7 +28710,7 @@
                     } else if (isBmRej) {
                         html += '<td><span class="status-badge" style="background:#fee2e2;color:#991b1b;border:1.5px solid #f87171;font-weight:800;">❌ DITOLAK BM</span><div style="font-size:10.5px;color:#991b1b;margin-top:2px;">"' + esc(ap.BM_Notes || 'Ditolak pimpinan') + '"</div></td>';
                     } else if (isEngRej) {
-                        html += '<td><span class="status-badge" style="background:#fee2e2;color:#991b1b;border:1.5px solid #f87171;font-weight:800;">❌ DITOLAK ENG</span><div style="font-size:10.5px;color:#991b1b;margin-top:2px;">"' + esc(ap.Eng_Inspection_Notes || 'Tidak layak K3') + '"</div></td>';
+                        html += '<td><span class="status-badge" style="background:#fee2e2;color:#991b1b;border:1.5px solid #f87171;font-weight:800;">❌ DITOLAK ' + apDeptShort + '</span><div style="font-size:10.5px;color:#991b1b;margin-top:2px;">"' + esc(ap.Eng_Inspection_Notes || 'Tidak layak K3') + '"</div></td>';
                     } else if (isSik && isBmApproved) {
                         if (isCleared) {
                             html += '<td><span class="status-badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">✅ CLEARED GERBANG</span><div style="font-size:10.5px;color:#166534;margin-top:2px;">Disahkan: <strong>' + esc(ap.BM_Approved_By) + '</strong><br>Clearance: ' + esc(ap.Security_Cleared_At) + '</div></td>';
@@ -28688,11 +28718,11 @@
                             html += '<td><span class="status-badge" style="background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;font-weight:800;">👑 SIAP DI GERBANG</span><div style="font-size:10.5px;color:#4338ca;margin-top:2px;">Disahkan BM: <strong>' + esc(ap.BM_Approved_By) + '</strong></div></td>';
                         }
                     } else if (isSik && isEngApproved) {
-                        html += '<td><span class="status-badge" style="background:#f3e8ff;color:#6b21a8;border:1px solid #c084fc;font-weight:800;">👑 MENUNGGU BM</span><div style="font-size:10.5px;color:#581c87;margin-top:2px;">Lolos K3 (' + esc(ap.Eng_Approved_By || 'Engineering') + ')</div></td>';
+                        html += '<td><span class="status-badge" style="background:#f3e8ff;color:#6b21a8;border:1px solid #c084fc;font-weight:800;">👑 MENUNGGU BM</span><div style="font-size:10.5px;color:#581c87;margin-top:2px;">Lolos Cek ' + esc(apInspectDept) + ' (' + esc(ap.Eng_Approved_By || apInspectDept) + ')</div></td>';
                     } else if (isSik && isEngAssigned) {
-                        html += '<td><span class="status-badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #38bdf8;font-weight:800;">👷‍♂️ CEK LAPANGAN</span><div style="font-size:10.5px;color:#0369a1;margin-top:2px;">Petugas: <strong>' + esc(ap.Eng_Assigned_PIC) + '</strong></div></td>';
+                        html += '<td><span class="status-badge" style="background:' + (apInspectDept === 'Operation' ? '#f0fdf4' : '#e0f2fe') + ';color:' + (apInspectDept === 'Operation' ? '#166534' : '#0369a1') + ';border:1px solid ' + (apInspectDept === 'Operation' ? '#86efac' : '#38bdf8') + ';font-weight:800;">' + apDeptIcon + ' CEK LAPANGAN (' + apDeptShort + ')</span><div style="font-size:10.5px;color:#0369a1;margin-top:2px;">Petugas: <strong>' + esc(ap.Eng_Assigned_PIC) + '</strong></div></td>';
                     } else if (isSik && isEngPending) {
-                        html += '<td><span class="status-badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #38bdf8;font-weight:800;">👷‍♂️ MENUNGGU CEK ENG</span><div style="font-size:10.5px;color:#0284c7;margin-top:2px;">Menunggu penugasan teknisi</div></td>';
+                        html += '<td><span class="status-badge" style="background:' + (apInspectDept === 'Operation' ? '#f0fdf4' : '#e0f2fe') + ';color:' + (apInspectDept === 'Operation' ? '#166534' : '#0369a1') + ';border:1px solid ' + (apInspectDept === 'Operation' ? '#86efac' : '#38bdf8') + ';font-weight:800;">' + apDeptIcon + ' MENUNGGU CEK ' + apDeptShort + '</span><div style="font-size:10.5px;color:' + (apInspectDept === 'Operation' ? '#15803d' : '#0284c7') + ';margin-top:2px;">Menunggu penugasan ' + esc(apInspectDept) + '</div></td>';
                     } else if (isCleared) {
                         html += '<td><span class="status-badge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">✅ CLEARED GERBANG</span><div style="font-size:10.5px;color:#166534;margin-top:2px;">Petugas: <strong>' + esc(ap.Security_Cleared_By) + '</strong><br>' + esc(ap.Security_Cleared_At) + '</div></td>';
                     } else if (ap.Security_Status === 'Rejected at Gate') {
@@ -28709,11 +28739,9 @@
                         html += '<td><span class="status-badge" style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;">⏳ MENUNGGU DI GERBANG</span><div style="font-size:10.5px;color:#64748b;margin-top:2px;">Belum diperiksa di posko</div></td>';
                     }
 
-                    html += '<td><div style="display:flex;gap:4px;flex-wrap:wrap;">';
-                    html += '<button type="button" class="btn-primary" style="padding:4px 8px;font-size:11px;background:#0284c7;" onclick="renderPermitTrackingTimelineModal(\'' + ap.Permit_ID + '\')">⏱️ Tracking</button>';
-                    html += '<button type="button" class="btn-primary" style="padding:4px 8px;font-size:11px;background:#334155;" onclick="openPermitOfficialPdfModal(\'' + ap.Permit_ID + '\')">📄 PDF</button>';
-                    html += '<button type="button" class="btn-primary" style="padding:4px 8px;font-size:11px;background:#0d2137;" onclick="showDigitalEPassModal(\'' + ap.Permit_ID + '\')">📱 E-Pass</button>';
-                    html += '</div></td>';
+                    html += '<td>';
+                    html += '<button type="button" class="btn-primary" style="padding:6px 12px;font-size:11.5px;font-weight:700;background:#0f172a;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;" onclick="openTrPermitActionSheet(\'' + esc(ap.Permit_ID) + '\')">⚙️ Aksi ▾</button>';
+                    html += '</td>';
                     html += '</tr>';
                 }
             }
@@ -28772,17 +28800,9 @@
                         html += '<span style="font-size:11px;color:#94a3b8;">-</span>';
                     }
                     html += '</td>';
-                    html += '<td><div style="display:flex;gap:4px;flex-wrap:wrap;">';
-                    if (!isBmReadOnlyTr) {
-                        if (isFinRej) {
-                            html += '<button type="button" class="btn-primary" style="padding:4px 8px;font-size:10.5px;background:linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);color:#fff;" onclick="openTrFinanceRejectDetailModal(\'' + rp.Permit_ID + '\')">⚠️ Koordinasi Finance</button>';
-                        } else if (isSecRej) {
-                            html += '<button type="button" class="btn-primary" style="padding:4px 8px;font-size:10.5px;background:linear-gradient(135deg, #0284c7 0%, #2563eb 100%);color:#fff;" onclick="openTrCoordinationModal(\'' + rp.Permit_ID + '\')">📞 Instruksi Pelepasan</button>';
-                        }
-                    }
-                    html += '<button type="button" class="btn-primary" style="padding:4px 8px;font-size:10.5px;background:#0284c7;" onclick="renderPermitTrackingTimelineModal(\'' + rp.Permit_ID + '\')">⏱️ Tracking</button>';
-                    html += '<button type="button" class="btn-primary" style="padding:4px 8px;font-size:10.5px;background:#334155;" onclick="openPermitOfficialPdfModal(\'' + rp.Permit_ID + '\')">📄 PDF</button>';
-                    html += '</div></td>';
+                    html += '<td>';
+                    html += '<button type="button" class="btn-primary" style="padding:6px 12px;font-size:11px;font-weight:700;background:#0f172a;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;" onclick="openTrPermitActionSheet(\'' + esc(rp.Permit_ID) + '\')">⚙️ Aksi ▾</button>';
+                    html += '</td>';
                     html += '</tr>';
                 }
 
@@ -28797,6 +28817,190 @@
     function switchTrPermitsTab(tab) {
         _activeTrPermitsTab = tab;
         renderTrPermitsWorkspace();
+    }
+
+    function openTrPermitActionSheet(permitId) {
+        var list = APP_STATE.permits || [];
+        var p = null;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].Permit_ID === permitId) {
+                p = list[i];
+                break;
+            }
+        }
+        if (!p) {
+            showToast('Data izin tidak ditemukan.', true);
+            return;
+        }
+
+        var isBmReadOnlyTr = (APP_STATE.currentUser && APP_STATE.currentUser.Role === 'BM');
+        var isSik = (p.Permit_Type === 'Izin Kerja');
+        var isCancelled = (p.TR_Status === 'Cancelled' || p.Overall_Status === 'Cancelled');
+        var isBmFinal = (p.BM_Status === 'Approved' || p.Overall_Status === 'Approved_Ready_Gate' || p.Overall_Status === 'Completed');
+        var canEditInspectDept = (!isBmReadOnlyTr && isSik && p.TR_Status === 'Approved' && !isCancelled && !isBmFinal);
+        var curInspectDept = getSikInspectDept(p);
+        var nextDept = (curInspectDept === 'Operation') ? 'Engineering' : 'Operation';
+        var isFinRej = (p.Finance_Status === 'Rejected' || p.Overall_Status === 'Rejected_Finance');
+        var isSecRej = (p.Security_Status === 'Rejected at Gate');
+
+        var itemsHtml = '';
+        itemsHtml += '<button type="button" class="permit-sheet-item" onclick="closeCustomModal(); renderPermitTrackingTimelineModal(\'' + esc(p.Permit_ID) + '\')">';
+        itemsHtml += '<span class="permit-sheet-item-icon">⏱️</span>';
+        itemsHtml += '<div><div class="permit-sheet-item-title">Live Tracking Persetujuan</div><div class="permit-sheet-item-sub">Pantau progres TR, Engineering/Operation, Finance, BM &amp; Gate</div></div>';
+        itemsHtml += '</button>';
+
+        itemsHtml += '<button type="button" class="permit-sheet-item" onclick="closeCustomModal(); openPermitOfficialPdfModal(\'' + esc(p.Permit_ID) + '\')">';
+        itemsHtml += '<span class="permit-sheet-item-icon">📄</span>';
+        itemsHtml += '<div><div class="permit-sheet-item-title">Lihat / Cetak Dokumen PDF</div><div class="permit-sheet-item-sub">Format surat resmi A4 &amp; QR verifikasi</div></div>';
+        itemsHtml += '</button>';
+
+        itemsHtml += '<button type="button" class="permit-sheet-item" onclick="closeCustomModal(); showDigitalEPassModal(\'' + esc(p.Permit_ID) + '\')">';
+        itemsHtml += '<span class="permit-sheet-item-icon">📱</span>';
+        itemsHtml += '<div><div class="permit-sheet-item-title">Buka Digital E-Pass QR</div><div class="permit-sheet-item-sub">QR Code posko gerbang &amp; status izin</div></div>';
+        itemsHtml += '</button>';
+
+        if (canEditInspectDept) {
+            itemsHtml += '<button type="button" class="permit-sheet-item" style="background:#f0fdf4;border-color:#86efac;" onclick="closeCustomModal(); openTrEditInspectDeptModal(\'' + esc(p.Permit_ID) + '\')">';
+            itemsHtml += '<span class="permit-sheet-item-icon">✏️</span>';
+            itemsHtml += '<div><div class="permit-sheet-item-title" style="color:#166534;">Edit Divisi Cek SIK (Pindah ke ' + esc(nextDept) + ')</div><div class="permit-sheet-item-sub">Saat ini ditugaskan ke <strong>' + esc(curInspectDept) + '</strong> • Boleh diubah sebelum disahkan BM</div></div>';
+            itemsHtml += '</button>';
+        }
+
+        if (!isBmReadOnlyTr && isFinRej) {
+            itemsHtml += '<button type="button" class="permit-sheet-item" style="background:#fef2f2;border-color:#fca5a5;" onclick="closeCustomModal(); openTrFinanceRejectDetailModal(\'' + esc(p.Permit_ID) + '\')">';
+            itemsHtml += '<span class="permit-sheet-item-icon">⚠️</span>';
+            itemsHtml += '<div><div class="permit-sheet-item-title" style="color:#dc2626;">Koordinasi Penolakan Finance</div><div class="permit-sheet-item-sub">Tindak lanjuti catatan departemen Finance</div></div>';
+            itemsHtml += '</button>';
+        }
+        if (!isBmReadOnlyTr && isSecRej) {
+            itemsHtml += '<button type="button" class="permit-sheet-item" style="background:#eff6ff;border-color:#93c5fd;" onclick="closeCustomModal(); openTrCoordinationModal(\'' + esc(p.Permit_ID) + '\')">';
+            itemsHtml += '<span class="permit-sheet-item-icon">📞</span>';
+            itemsHtml += '<div><div class="permit-sheet-item-title" style="color:#1d4ed8;">Koordinasi Pelepasan Gerbang</div><div class="permit-sheet-item-sub">Kirim instruksi pelepasan ke Posko Security</div></div>';
+            itemsHtml += '</button>';
+        }
+
+        showCustomModal(
+            '<div style="text-align:left;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">' +
+            '<div>' +
+            '<div style="font-size:11px;font-weight:800;color:#0284c7;font-family:monospace;">#' + esc(p.Permit_ID) + ' • ' + esc(p.Permit_Type) + '</div>' +
+            '<h3 class="section-title" style="margin:2px 0 0 0;font-size:16px;">Pilihan Aksi TR Desk</h3>' +
+            '</div>' +
+            '<button type="button" onclick="closeCustomModal()" style="background:#f1f5f9;border:none;border-radius:8px;width:32px;height:32px;font-weight:800;color:#475569;cursor:pointer;">✕</button>' +
+            '</div>' +
+            '<div style="font-size:12px;color:#475569;margin-bottom:12px;padding:8px 10px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;">' +
+            '<strong>' + esc(p.Tenant_Name) + ' (Unit ' + esc(p.Unit_Number) + ')</strong><br>' +
+            '<span style="font-size:11.5px;">' + esc(p.Item_Work_Details || '-') + '</span>' +
+            '</div>' +
+            '<div class="permit-sheet-list">' + itemsHtml + '</div>' +
+            '</div>'
+        );
+    }
+
+    function openTrEditInspectDeptModal(permitId) {
+        var list = APP_STATE.permits || [];
+        var p = null;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].Permit_ID === permitId) {
+                p = list[i];
+                break;
+            }
+        }
+        if (!p) {
+            showToast('Surat Izin #' + permitId + ' tidak ditemukan.', true);
+            return;
+        }
+        var curDept = getSikInspectDept(p);
+        var defaultTarget = (curDept === 'Operation') ? 'Engineering' : 'Operation';
+
+        var html = '<div class="tr-decision-card" style="margin:0 auto;text-align:left;max-width:480px;">';
+        html += '<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:14px;">';
+        html += '<div>';
+        html += '<h3 style="margin:0;font-size:16px;font-weight:900;color:#0f172a;">✏️ Edit Divisi Pemeriksa SIK</h3>';
+        html += '<p style="margin:2px 0 0 0;font-size:12px;color:#64748b;">Pindahkan pemeriksaan SIK jika salah kirim antara Engineering dan Operation (admin_ops).</p>';
+        html += '</div>';
+        html += '<button type="button" onclick="closeCustomModal()" style="background:none;border:none;font-size:18px;color:#94a3b8;cursor:pointer;font-weight:800;">✕</button>';
+        html += '</div>';
+
+        html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;">';
+        html += '<div><strong>No. SIK:</strong> #' + esc(p.Permit_ID) + ' • <strong>Unit:</strong> ' + esc(p.Unit_Number) + ' (' + esc(p.Tenant_Name) + ')</div>';
+        html += '<div style="color:#475569;margin-top:2px;">Pekerjaan: "' + esc(p.Item_Work_Details || '-') + '"</div>';
+        html += '<div style="margin-top:6px;">Divisi saat ini: <strong>' + esc(curDept) + '</strong></div>';
+        html += '</div>';
+
+        html += '<div style="margin-bottom:12px;">';
+        html += '<div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;">Pindahkan Tanggung Jawab Cek Ke:</div>';
+        html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">';
+        html += '<label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid #bae6fd;border-radius:10px;background:#f0f9ff;cursor:pointer;font-size:12px;font-weight:700;color:#0369a1;">';
+        html += '<input type="radio" name="trEditInspectDeptRadio" value="Engineering"' + (defaultTarget === 'Engineering' ? ' checked' : '') + ' style="accent-color:#0284c7;">';
+        html += '<span>👷‍♂️ Engineering<br><span style="font-weight:400;font-size:10.5px;color:#475569;">Teknis / MEP / Sipil</span></span>';
+        html += '</label>';
+        html += '<label style="display:flex;align-items:center;gap:8px;padding:10px;border:1.5px solid #86efac;border-radius:10px;background:#f0fdf4;cursor:pointer;font-size:12px;font-weight:700;color:#166534;">';
+        html += '<input type="radio" name="trEditInspectDeptRadio" value="Operation"' + (defaultTarget === 'Operation' ? ' checked' : '') + ' style="accent-color:#16a34a;">';
+        html += '<span>🏢 Operation (admin_ops)<br><span style="font-weight:400;font-size:10.5px;color:#475569;">Pest Control / Ops</span></span>';
+        html += '</label>';
+        html += '</div>';
+        html += '</div>';
+
+        html += '<div class="form-group" style="margin-bottom:12px;">';
+        html += '<label class="form-label" style="font-size:12px;">Catatan Pengalihan TR (Opsional):</label>';
+        html += '<input type="text" id="trEditInspectDeptReason" class="form-input" style="font-size:12.5px;" value="Koreksi tujuan pemeriksaan sesuai bidang pekerjaan (Operasional / Engineering).">';
+        html += '</div>';
+
+        html += '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;font-size:11.5px;color:#92400e;margin-bottom:14px;">';
+        html += '⚠️ Berkas akan langsung hilang dari daftar tugas aktif <strong>' + esc(curDept) + '</strong> dan dipindahkan ke divisi tujuan yang baru.';
+        html += '</div>';
+
+        html += '<div style="display:flex;gap:8px;justify-content:flex-end;">';
+        html += '<button type="button" class="btn-secondary-sm" onclick="closeCustomModal()">Batal</button>';
+        html += '<button type="button" class="btn-primary" style="background:#059669;" onclick="submitTrEditInspectDept(\'' + esc(p.Permit_ID) + '\')">✅ Simpan &amp; Pindahkan Sekarang</button>';
+        html += '</div>';
+        html += '</div>';
+
+        showCustomModal(html);
+    }
+
+    function submitTrEditInspectDept(permitId) {
+        var radios = document.getElementsByName('trEditInspectDeptRadio');
+        var targetDept = '';
+        for (var i = 0; i < radios.length; i++) {
+            if (radios[i].checked) {
+                targetDept = radios[i].value;
+                break;
+            }
+        }
+        if (!targetDept) {
+            showToast('Pilih departemen tujuan terlebih dahulu.', true);
+            return;
+        }
+        var reasonEl = document.getElementById('trEditInspectDeptReason');
+        var reason = reasonEl ? reasonEl.value.trim() : '';
+        var reviewer = APP_STATE.currentUser ? (APP_STATE.currentUser.Full_Name + ' (TR)') : 'TR Desk';
+
+        closeCustomModal();
+        showToast('Memindahkan pemeriksaan SIK ke ' + targetDept + '...', 'info');
+
+        callServer('updatePermitInspectionDeptByTR', {
+            permitId: permitId,
+            targetDept: targetDept,
+            reviewerName: reviewer,
+            reason: reason
+        }, function (res) {
+            if (res && res.success && res.permit) {
+                if (APP_STATE.permits) {
+                    for (var i = 0; i < APP_STATE.permits.length; i++) {
+                        if (APP_STATE.permits[i].Permit_ID === permitId) {
+                            APP_STATE.permits[i] = res.permit;
+                            break;
+                        }
+                    }
+                }
+                showToast(res.message);
+                renderTrPermitsWorkspace();
+            } else {
+                showToast((res && res.message) || 'Gagal memindahkan divisi cek SIK.', true);
+            }
+        });
     }
 
     /**
@@ -28876,11 +29080,22 @@
         }
         html += '</div>';
 
-        // Informasi Alur Lanjutan SIK (TR hanya memverifikasi administrasi & meneruskan; penunjukan personil mutlak di Admin Engineering)
+        // Pilihan Departemen Pemeriksa SIK (Engineering vs Operation / admin_ops)
         if (isSik && isApprove) {
-            html += '<div style="margin-bottom:14px;background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;padding:11px 13px;font-size:12px;color:#0369a1;line-height:1.45;">';
-            html += '<div style="font-weight:800;margin-bottom:3px;display:flex;align-items:center;gap:6px;"><span>📨</span> <span>Alur Teruskan ke Admin Engineering</span></div>';
-            html += '<div>TR hanya memverifikasi kelengkapan administrasi &amp; jam kerja. Penunjukan petugas lapangan serta pengecekan fisik K3 akan dilakukan oleh <strong>Admin Engineering</strong>.</div>';
+            var defaultInspectDept = getSikInspectDept(p);
+            html += '<div style="margin-bottom:14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:11px 13px;">';
+            html += '<div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;display:flex;align-items:center;gap:6px;"><span>📨</span> <span>Pilih Departemen Pemeriksa Lapangan SIK *</span></div>';
+            html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">';
+            html += '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid #bae6fd;border-radius:10px;background:#f0f9ff;cursor:pointer;font-size:12px;font-weight:700;color:#0369a1;">';
+            html += '<input type="radio" name="trApproveInspectDeptRadio" value="Engineering"' + (defaultInspectDept !== 'Operation' ? ' checked' : '') + ' style="accent-color:#0284c7;">';
+            html += '<span>👷‍♂️ Engineering<br><span style="font-weight:400;font-size:10.5px;color:#475569;">Teknis / MEP / AC / Sipil</span></span>';
+            html += '</label>';
+            html += '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid #86efac;border-radius:10px;background:#f0fdf4;cursor:pointer;font-size:12px;font-weight:700;color:#166534;">';
+            html += '<input type="radio" name="trApproveInspectDeptRadio" value="Operation"' + (defaultInspectDept === 'Operation' ? ' checked' : '') + ' style="accent-color:#16a34a;">';
+            html += '<span>🏢 Operation (admin_ops)<br><span style="font-weight:400;font-size:10.5px;color:#475569;">Pest Control / Housekeeping / Ops</span></span>';
+            html += '</label>';
+            html += '</div>';
+            html += '<div style="font-size:11px;color:#64748b;margin-top:6px;">* Bisa diubah lagi lewat menu <strong>Aksi → Edit Divisi Cek SIK</strong> selama belum disahkan BM.</div>';
             html += '</div>';
         }
 
@@ -28938,6 +29153,14 @@
         var notesEl = document.getElementById('trDecisionNotesInput');
         var notes = notesEl ? notesEl.value.trim() : (decision === 'Approve' ? 'Disetujui.' : 'Ditolak.');
         var reviewer = APP_STATE.currentUser ? (APP_STATE.currentUser.Full_Name + ' (TR)') : 'Pramesyana (TR)';
+        var deptRadios = document.getElementsByName('trApproveInspectDeptRadio');
+        var inspectionDept = 'Engineering';
+        for (var dr = 0; dr < deptRadios.length; dr++) {
+            if (deptRadios[dr].checked) {
+                inspectionDept = deptRadios[dr].value;
+                break;
+            }
+        }
 
         closeCustomModal();
         showToast('Memproses keputusan TR...', 'info');
@@ -28946,7 +29169,8 @@
             permitId: permitId,
             decision: decision,
             reviewerName: reviewer,
-            notes: notes
+            notes: notes,
+            inspectionDept: inspectionDept
         }, function (res) {
             if (res && res.success && res.permit) {
                 // Update local state
@@ -31008,13 +31232,14 @@
             });
         }
 
+        var inspectDeptSynth = getSikInspectDept(p);
         if (trSt === 'Approved') {
             synth.push({
                 time: p.TR_Approved_At || '-',
                 actor: p.TR_Approved_By || 'TR Desk',
                 role: 'TR',
                 action: 'TR_APPROVED',
-                title: p.Permit_Type === 'Izin Kerja' ? 'Verifikasi Administrasi TR & Diteruskan ke Engineering' : 'Persetujuan Resmi TR Desk',
+                title: p.Permit_Type === 'Izin Kerja' ? ('Verifikasi Administrasi TR & Diteruskan ke ' + inspectDeptSynth) : 'Persetujuan Resmi TR Desk',
                 notes: p.TR_Notes || '',
                 photo: '',
                 type: 'success'
@@ -31035,10 +31260,10 @@
         if (p.Eng_Status === 'Assigned' && p.Eng_Assigned_PIC) {
             synth.push({
                 time: '-',
-                actor: 'Admin Engineering',
-                role: 'Engineering',
+                actor: 'Admin ' + inspectDeptSynth,
+                role: inspectDeptSynth,
                 action: 'ENG_ASSIGNED',
-                title: 'Penunjukan Petugas Lapangan oleh Admin Engineering',
+                title: 'Penunjukan Petugas Lapangan oleh Admin ' + inspectDeptSynth,
                 notes: 'Petugas ditugaskan: ' + p.Eng_Assigned_PIC,
                 photo: '',
                 type: 'info'
@@ -31046,10 +31271,10 @@
         } else if (p.Eng_Status === 'Approved') {
             synth.push({
                 time: p.Eng_Approved_At || '-',
-                actor: p.Eng_Approved_By || p.Eng_Assigned_PIC || 'Engineering Dept',
-                role: 'Engineering',
+                actor: p.Eng_Approved_By || p.Eng_Assigned_PIC || (inspectDeptSynth + ' Dept'),
+                role: inspectDeptSynth,
                 action: 'ENG_APPROVED',
-                title: 'Pemeriksaan Lapangan & K3 Disetujui (Engineering)',
+                title: 'Pemeriksaan Lapangan & K3 Disetujui (' + inspectDeptSynth + ')',
                 notes: p.Eng_Inspection_Notes || '',
                 photo: p.Eng_Inspection_Photo || '',
                 type: 'success'
@@ -31692,93 +31917,96 @@
         renderEngineeringPermitsWorkspace();
     }
 
-    function getEngTabPermitsList(permits) {
+    function splitSikPermitsByInspectorRole(permits, userRole) {
+        var myDept = (userRole === 'Operation') ? 'Operation' : 'Engineering';
         var sikPermits = (permits || []).filter(function (p) {
             return p.Permit_Type === 'Izin Kerja' && p.Overall_Status !== 'Cancelled' && p.TR_Status !== 'Cancelled';
         });
-        if (_activeEngPermitsTab === 'pending') {
-            return sikPermits.filter(function (p) {
-                return p.TR_Status === 'Approved' && (!p.Eng_Status || p.Eng_Status === 'Pending' || p.Eng_Status === 'Assigned');
-            });
-        }
-        if (_activeEngPermitsTab === 'done') {
-            return sikPermits.filter(function (p) {
-                if (p.Eng_Status === 'Approved') return true;
-                var logs = parsePermitHistoryLogsClient(p.History_Logs);
-                for (var li = 0; li < logs.length; li++) {
-                    if (logs[li].action === 'ENG_APPROVED') return true;
+
+        var pending = [];
+        var done = [];
+        var rejected = [];
+        var otherDept = [];
+
+        for (var i = 0; i < sikPermits.length; i++) {
+            var p = sikPermits[i];
+            var pDept = getSikInspectDept(p);
+            if (pDept !== myDept) {
+                if (p.TR_Status === 'Approved') {
+                    otherDept.push(p);
                 }
-                return false;
-            });
-        }
-        return sikPermits.filter(function (p) {
-            if (p.Eng_Status === 'Rejected') return true;
-            var logs = parsePermitHistoryLogsClient(p.History_Logs);
-            for (var li = 0; li < logs.length; li++) {
-                if (logs[li].action === 'ENG_REJECTED') return true;
+                continue;
             }
-            return false;
-        });
+            var logs = parsePermitHistoryLogsClient(p.History_Logs);
+            var hasEngAppLog = false;
+            var hasEngRejLog = false;
+            for (var li = 0; li < logs.length; li++) {
+                if (logs[li].action === 'ENG_APPROVED') hasEngAppLog = true;
+                if (logs[li].action === 'ENG_REJECTED') hasEngRejLog = true;
+            }
+            if (p.TR_Status === 'Approved' && (!p.Eng_Status || p.Eng_Status === 'Pending' || p.Eng_Status === 'Assigned')) {
+                pending.push(p);
+            }
+            if (p.Eng_Status === 'Approved' || hasEngAppLog) {
+                done.push(p);
+            }
+            if (p.Eng_Status === 'Rejected' || hasEngRejLog) {
+                rejected.push(p);
+            }
+        }
+        return { myDept: myDept, pending: pending, done: done, rejected: rejected, otherDept: otherDept };
+    }
+
+    function getEngTabPermitsList(permits) {
+        var u = APP_STATE.currentUser || {};
+        var split = splitSikPermitsByInspectorRole(permits, u.Role);
+        if (_activeEngPermitsTab === 'pending') return split.pending;
+        if (_activeEngPermitsTab === 'done') return split.done;
+        if (_activeEngPermitsTab === 'other') return split.otherDept;
+        return split.rejected;
     }
 
     function renderEngineeringPermitsWorkspace() {
         var u = APP_STATE.currentUser || {};
         var isOperation = (u.Role === 'Operation');
         var permits = APP_STATE.permits || [];
+        var split = splitSikPermitsByInspectorRole(permits, u.Role);
+        var pendingPermits = split.pending;
+        var approvedPermits = split.done;
+        var rejectedPermits = split.rejected;
+        var otherDeptPermits = split.otherDept;
+        var otherDeptLabel = isOperation ? 'Engineering' : 'Operation';
 
-        // Khusus Izin Kerja (SIK)
-        var sikPermits = permits.filter(function (p) {
-            return p.Permit_Type === 'Izin Kerja' && p.Overall_Status !== 'Cancelled' && p.TR_Status !== 'Cancelled';
-        });
-
-        var pendingPermits = sikPermits.filter(function (p) {
-            return p.TR_Status === 'Approved' && (!p.Eng_Status || p.Eng_Status === 'Pending' || p.Eng_Status === 'Assigned');
-        });
-
-        var approvedPermits = sikPermits.filter(function (p) {
-            if (p.Eng_Status === 'Approved') return true;
-            var logs = parsePermitHistoryLogsClient(p.History_Logs);
-            for (var li = 0; li < logs.length; li++) {
-                if (logs[li].action === 'ENG_APPROVED') return true;
-            }
-            return false;
-        });
-
-        var rejectedPermits = sikPermits.filter(function (p) {
-            if (p.Eng_Status === 'Rejected') return true;
-            var logs = parsePermitHistoryLogsClient(p.History_Logs);
-            for (var li = 0; li < logs.length; li++) {
-                if (logs[li].action === 'ENG_REJECTED') return true;
-            }
-            return false;
-        });
-
-        var rawList = _activeEngPermitsTab === 'pending' ? pendingPermits : (_activeEngPermitsTab === 'done' ? approvedPermits : rejectedPermits);
+        var rawList = _activeEngPermitsTab === 'pending'
+            ? pendingPermits
+            : (_activeEngPermitsTab === 'done'
+                ? approvedPermits
+                : (_activeEngPermitsTab === 'other' ? otherDeptPermits : rejectedPermits));
         var listToRender = filterAndSortPermits(rawList, 'eng');
 
         var html = '<div class="workspace-card">';
         html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">';
         html += '<div>';
         if (isOperation) {
-            html += '<h2 class="section-title" style="margin-bottom:4px;">📋 Monitoring Surat Izin Kerja (Operation)</h2>';
-            html += '<p style="font-size:12.5px;color:#64748b;margin:0;">Pantau aktivitas kerja aktif di mall hari ini (Akses Monitoring / Mengetahui Saja).</p>';
+            html += '<h2 class="section-title" style="margin-bottom:4px;">🏢 Inspeksi &amp; Monitoring SIK (Operation)</h2>';
+            html += '<p style="font-size:12.5px;color:#64748b;margin:0;">Kelola penugasan &amp; approval SIK ranah Operation (Pest Control / Operasional), serta pantau SIK Engineering secara Read-Only.</p>';
         } else {
             html += '<h2 class="section-title" style="margin-bottom:4px;">👷‍♂️ Inspeksi Lapangan Surat Izin Kerja (Engineering)</h2>';
-            html += '<p style="font-size:12.5px;color:#64748b;margin:0;">Penugasan teknisi, cek fisik area kerja, dan kewajiban unggah foto dokumentasi K3 sebelum approval BM.</p>';
+            html += '<p style="font-size:12.5px;color:#64748b;margin:0;">Penugasan teknisi, cek fisik area kerja, dokumentasi K3 sebelum approval BM, serta pantau SIK Operation secara Read-Only.</p>';
         }
         html += '</div>';
         html += '<button type="button" class="btn-refresh-permits" onclick="syncPermitsFromServer(this)"><span class="refresh-icon">🔄</span> <span class="refresh-label">Refresh</span></button>';
         html += '</div>';
 
-        if (isOperation) {
+        if (_activeEngPermitsTab === 'other') {
             html += '<div style="margin-bottom:14px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:12px;color:#475569;">';
             html += '<span style="font-size:20px;">👁️</span>';
-            html += '<div><strong>Akses Monitoring Operasional (Read-Only):</strong> Akun Operation hanya mengetahui izin kerja untuk koordinasi lapangan mall. Otorisasi penugasan personil dan approval cek fisik mutlak menjadi kewenangan tim Engineering.</div>';
+            html += '<div><strong>Mode Pantau Read-Only (Tanggung Jawab ' + esc(otherDeptLabel) + '):</strong> SIK di tab ini ditugaskan oleh TR ke Departemen <strong>' + esc(otherDeptLabel) + '</strong>. Anda dapat memantau dokumen &amp; progresnya tanpa tombol edit/approval.</div>';
             html += '</div>';
         }
 
-        // 3-Tabs Bar Simetris (Perlu Cek, History Approve, Ditolak)
-        html += '<div class="tab-pill-bar" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;width:100%;box-sizing:border-box;margin-bottom:16px;padding:4px;border-radius:12px;">';
+        // 4-Tabs Simetris (Perlu Cek, History Approve, Ditolak, Pantau Dept Lain)
+        html += '<div class="tab-pill-bar" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));gap:6px;width:100%;box-sizing:border-box;margin-bottom:16px;padding:4px;border-radius:12px;">';
         html += '<button type="button" class="tab-pill-item' + (_activeEngPermitsTab === 'pending' ? ' active' : '') + '" style="white-space:normal;line-height:1.25;padding:8px 6px;font-size:11.5px;border-radius:10px;text-align:center;display:flex;align-items:center;justify-content:center;min-width:0;" onclick="switchEngPermitsTab(\'pending\')">';
         html += '📥 Perlu Cek (' + pendingPermits.length + ')';
         html += '</button>';
@@ -31787,6 +32015,9 @@
         html += '</button>';
         html += '<button type="button" class="tab-pill-item' + (_activeEngPermitsTab === 'rejected' ? ' active' : '') + '" style="white-space:normal;line-height:1.25;padding:8px 6px;font-size:11.5px;border-radius:10px;text-align:center;display:flex;align-items:center;justify-content:center;min-width:0;color:#dc2626;" onclick="switchEngPermitsTab(\'rejected\')">';
         html += '❌ Ditolak (' + rejectedPermits.length + ')';
+        html += '</button>';
+        html += '<button type="button" class="tab-pill-item' + (_activeEngPermitsTab === 'other' ? ' active' : '') + '" style="white-space:normal;line-height:1.25;padding:8px 6px;font-size:11.5px;border-radius:10px;text-align:center;display:flex;align-items:center;justify-content:center;min-width:0;color:#475569;" onclick="switchEngPermitsTab(\'other\')">';
+        html += '👁️ Pantau ' + esc(otherDeptLabel) + ' (' + otherDeptPermits.length + ')';
         html += '</button>';
         html += '</div>';
 
@@ -31820,29 +32051,39 @@
 
     function buildEngPermitCardsHtml(listToRender) {
         var u = APP_STATE.currentUser || {};
-        var isOperation = (u.Role === 'Operation');
+        var myInspectRole = (u.Role === 'Operation') ? 'Operation' : 'Engineering';
         var html = '';
 
         if (!listToRender || listToRender.length === 0) {
             html += '<div style="background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:14px;padding:32px 16px;text-align:center;color:#64748b;font-size:13px;">';
-            html += '<div style="font-size:28px;margin-bottom:8px;">👷‍♂️</div>';
+            html += '<div style="font-size:28px;margin-bottom:8px;">' + (myInspectRole === 'Operation' ? '🏢' : '👷‍♂️') + '</div>';
             html += '<div>Tidak ada berkas permohonan SIK pada tab ini.</div>';
             html += '</div>';
         } else {
             for (var i = 0; i < listToRender.length; i++) {
                 var p = listToRender[i];
+                var pInspectDept = getSikInspectDept(p);
+                var isMyResp = (pInspectDept === myInspectRole) || (u.Role === 'Admin');
+                var isReadOnlyCard = (_activeEngPermitsTab === 'other' || !isMyResp);
                 var isAssigned = Boolean(p.Eng_Assigned_PIC);
 
                 html += '<div class="gate-pending-card" style="border-left:4px solid ' + (p.Eng_Status === 'Approved' ? '#059669' : (p.Eng_Status === 'Rejected' ? '#dc2626' : (isAssigned ? '#0284c7' : '#d97706'))) + ';margin-bottom:14px;padding:14px;background:#ffffff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.06);border-top:1px solid #f1f5f9;border-right:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;">';
 
                 html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">';
-                html += '<div style="display:flex;align-items:center;gap:8px;">';
+                html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">';
                 html += '<span style="font-weight:900;color:#0284c7;font-family:monospace;font-size:13px;">#' + esc(p.Permit_ID) + '</span>';
                 html += '<span class="permit-type-tag work">IZIN KERJA</span>';
+                html += '<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;' + (pInspectDept === 'Operation' ? 'background:#f0fdf4;color:#166534;border:1px solid #86efac;' : 'background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;') + '">' + (pInspectDept === 'Operation' ? '🏢 Operation' : '👷‍♂️ Engineering') + '</span>';
                 html += '<span style="font-size:13px;font-weight:800;color:#0f172a;">' + esc(p.Tenant_Name) + ' (' + esc(p.Unit_Number) + ')</span>';
                 html += '</div>';
                 html += '<span style="font-size:11px;color:#64748b;">📅 Diajukan: ' + esc(p.Created_At) + '</span>';
                 html += '</div>';
+
+                if (isReadOnlyCard) {
+                    html += '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:11.5px;color:#475569;display:flex;align-items:center;gap:6px;">';
+                    html += '<span>👁️</span> <span><strong>Mode Pantau (Read-Only):</strong> Tanggung jawab inspeksi Departemen <strong>' + esc(pInspectDept) + '</strong>.</span>';
+                    html += '</div>';
+                }
 
                 // Verifikasi TR Badge
                 html += '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:11.5px;color:#0369a1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">';
@@ -31864,12 +32105,12 @@
                                     ? '<span class="status-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-weight:800;">🔄 Direvisi Tenant</span>'
                                     : '<span class="status-badge" style="background:#f3e8ff;color:#6b21a8;border:1px solid #c084fc;font-weight:800;">👑 Menunggu Approval BM</span>')));
                     html += '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:11.5px;color:#166534;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">';
-                    html += '<span>✅ <strong>History Approve Engineering:</strong> ' + esc(p.Eng_Approved_By || 'Engineering') + (p.Eng_Approved_At ? (' • ' + esc(p.Eng_Approved_At)) : '') + '</span>';
+                    html += '<span>✅ <strong>Disetujui ' + esc(pInspectDept) + ':</strong> ' + esc(p.Eng_Approved_By || pInspectDept) + (p.Eng_Approved_At ? (' • ' + esc(p.Eng_Approved_At)) : '') + '</span>';
                     html += engNextBadge;
                     html += '</div>';
                 } else if (_activeEngPermitsTab === 'rejected' || p.Eng_Status === 'Rejected') {
                     html += '<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:11.5px;color:#991b1b;">';
-                    html += '❌ <strong>Ditolak Engineering:</strong> ' + esc(p.Eng_Approved_By || 'Engineering') + (p.Eng_Approved_At ? (' • ' + esc(p.Eng_Approved_At)) : '');
+                    html += '❌ <strong>Ditolak ' + esc(pInspectDept) + ':</strong> ' + esc(p.Eng_Approved_By || pInspectDept) + (p.Eng_Approved_At ? (' • ' + esc(p.Eng_Approved_At)) : '');
                     if (p.Eng_Inspection_Notes) {
                         html += '<div style="margin-top:2px;">Alasan: "' + esc(p.Eng_Inspection_Notes) + '"</div>';
                     }
@@ -31879,11 +32120,11 @@
                 // Status Penugasan Personil
                 if (isAssigned) {
                     html += '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:11.5px;color:#1e40af;">';
-                    html += '👷‍♂️ <strong>Petugas Diterjunkan:</strong> <span style="font-weight:800;">' + esc(p.Eng_Assigned_PIC) + '</span>';
+                    html += (pInspectDept === 'Operation' ? '🏢' : '👷‍♂️') + ' <strong>Petugas Diterjunkan (' + esc(pInspectDept) + '):</strong> <span style="font-weight:800;">' + esc(p.Eng_Assigned_PIC) + '</span>';
                     html += '</div>';
-                } else if (!isOperation) {
+                } else if (!isReadOnlyCard) {
                     html += '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:11.5px;color:#92400e;">';
-                    html += '⚠️ <strong>Belum Ditugaskan:</strong> Klik tombol <strong>Tugaskan Personil</strong> di bawah untuk memilih teknisi lapangan.';
+                    html += '⚠️ <strong>Belum Ditugaskan:</strong> Klik tombol <strong>Tugaskan Personil</strong> di bawah untuk memilih petugas ' + esc(pInspectDept) + '.';
                     html += '</div>';
                 }
 
@@ -31902,16 +32143,16 @@
                     html += '<div style="font-size:11.5px;font-weight:800;color:#0f172a;margin-bottom:6px;">📸 Dokumentasi Pengecekan Lapangan (' + engPhotos.length + ' Foto):</div>';
                     html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">';
                     for (var epi = 0; epi < engPhotos.length; epi++) {
-                        html += '<img src="' + esc(engPhotos[epi]) + '" style="width:52px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;cursor:pointer;" onclick="previewPermitProofPhoto(\'' + esc(engPhotos[epi]) + '\', \'Dokumentasi Fisik Engineering #' + p.Permit_ID + ' (' + (epi + 1) + '/' + engPhotos.length + ')\')">';
+                        html += '<img src="' + esc(engPhotos[epi]) + '" style="width:52px;height:52px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;cursor:pointer;" onclick="previewPermitProofPhoto(\'' + esc(engPhotos[epi]) + '\', \'Dokumentasi Fisik ' + esc(pInspectDept) + ' #' + p.Permit_ID + ' (' + (epi + 1) + '/' + engPhotos.length + ')\')">';
                     }
                     html += '</div>';
-                    html += '<div style="font-size:11px;color:#64748b;margin-top:4px;">Catatan K3: "' + esc(p.Eng_Inspection_Notes || '-') + '"</div>';
+                    html += '<div style="font-size:11px;color:#64748b;margin-top:4px;">Catatan K3/Lapangan: "' + esc(p.Eng_Inspection_Notes || '-') + '"</div>';
                     html += '</div>';
                 }
 
                 // Action Buttons
                 html += '<div class="gate-action-btn-row">';
-                if (!isOperation && _activeEngPermitsTab === 'pending') {
+                if (!isReadOnlyCard && _activeEngPermitsTab === 'pending') {
                     html += '<button type="button" class="btn-primary" style="background:#0284c7;font-size:12px;" onclick="openAssignPermitInspectorModal(\'' + p.Permit_ID + '\')">';
                     html += '<span>👤</span> <span>' + (isAssigned ? 'Ganti Petugas' : 'Tugaskan Personil') + '</span>';
                     html += '</button>';
@@ -31922,7 +32163,7 @@
                 html += '<button type="button" class="btn-primary" style="background:#334155;font-size:12px;" onclick="renderPermitTrackingTimelineModal(\'' + p.Permit_ID + '\')">';
                 html += '<span>⏱️</span> <span>Tracking</span>';
                 html += '</button>';
-                if (isOperation) {
+                if (isReadOnlyCard) {
                     html += '<button type="button" class="btn-primary" style="background:#0d2137;font-size:12px;" onclick="showDigitalEPassModal(\'' + p.Permit_ID + '\')">';
                     html += '<span>📱</span> <span>Preview E-Pass</span>';
                     html += '</button>';
@@ -31960,14 +32201,15 @@
             return;
         }
 
-        var team = getEngineeringTeamList();
+        var modalInspectDept = getSikInspectDept(p);
+        var team = getInspectionTeamListForDept(modalInspectDept);
         var curPicList = (p.Eng_Assigned_PIC || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 
         var html = '<div class="tr-decision-card" style="margin:0 auto;text-align:left;max-width:480px;">';
         html += '<div style="border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:gap:8px;">';
         html += '<div>';
-        html += '<h3 style="margin:0;font-size:16px;font-weight:900;color:#0f172a;">👷‍♂️ Penugasan Petugas Pemeriksaan Lapangan</h3>';
-        html += '<p style="margin:2px 0 0 0;font-size:12px;color:#64748b;">Pilih personil Engineering yang diterjunkan ke unit pemohon untuk cek fisik lokasi &amp; K3.</p>';
+        html += '<h3 style="margin:0;font-size:16px;font-weight:900;color:#0f172a;">' + (modalInspectDept === 'Operation' ? '🏢' : '👷‍♂️') + ' Penugasan Petugas Pemeriksaan Lapangan</h3>';
+        html += '<p style="margin:2px 0 0 0;font-size:12px;color:#64748b;">Pilih personil ' + esc(modalInspectDept) + ' yang diterjunkan ke unit pemohon untuk cek fisik lokasi &amp; K3.</p>';
         html += '</div>';
         html += '<button type="button" onclick="closeCustomModal()" style="background:none;border:none;font-size:18px;color:#94a3b8;cursor:pointer;font-weight:800;">✕</button>';
         html += '</div>';
@@ -32067,14 +32309,15 @@
         }
 
         _tempEngInspectionPhotos = [];
-        var engTeam = getEngineeringTeamList();
+        var modalInspectDept2 = getSikInspectDept(p);
+        var engTeam = getInspectionTeamListForDept(modalInspectDept2);
         var curPicList = (p.Eng_Assigned_PIC || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 
         var html = '<div class="tr-decision-card" style="margin:0 auto;text-align:left;max-width:540px;">';
         html += '<div style="border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">';
         html += '<div>';
         html += '<h3 style="margin:0;font-size:16px;font-weight:900;color:#0f172a;">📸 Input Hasil Cek Fisik Lapangan &amp; K3</h3>';
-        html += '<p style="margin:2px 0 0 0;font-size:12px;color:#64748b;">Departemen Engineering • Verifikasi Lapangan Sebelum Approval BM</p>';
+        html += '<p style="margin:2px 0 0 0;font-size:12px;color:#64748b;">Departemen ' + esc(modalInspectDept2) + ' • Verifikasi Lapangan Sebelum Approval BM</p>';
         html += '</div>';
         html += '<span style="font-size:11px;font-weight:800;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:3px 8px;border-radius:6px;">Wajib Foto K3</span>';
         html += '</div>';
@@ -32276,15 +32519,16 @@
         }
 
         if (decision === 'Approve' && selectedPics.length === 0) {
-            showToast('Pilih minimal 1 petugas Engineering yang melakukan cek fisik!', true);
+            showToast('Pilih minimal 1 petugas yang melakukan cek fisik!', true);
             return;
         }
 
-        var reviewer = APP_STATE.currentUser ? (APP_STATE.currentUser.Full_Name + ' (Engineering)') : 'Budi Santoso (Eng Spv)';
+        var roleDept = (APP_STATE.currentUser && APP_STATE.currentUser.Role === 'Operation') ? 'Operation' : 'Engineering';
+        var reviewer = APP_STATE.currentUser ? (APP_STATE.currentUser.Full_Name + ' (' + roleDept + ')') : ('Admin (' + roleDept + ')');
         var inspectorName = selectedPics.join(', ');
 
         closeCustomModal();
-        showToast('Memproses hasil inspeksi Engineering...', 'info');
+        showToast('Memproses hasil inspeksi ' + roleDept + '...', 'info');
 
         callServer('approvePermitInspectionByEngineering', {
             permitId: permitId,
@@ -32448,18 +32692,19 @@
                 if (p.TR_Notes) html += '<div style="font-size:11px;margin-top:3px;font-style:italic;">"' + esc(p.TR_Notes) + '"</div>';
                 html += '</div>';
 
+                var bmInspectDept = getSikInspectDept(p);
                 html += '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;font-size:11.5px;color:#166534;">';
-                html += '<div>👷‍♂️ <strong>Inspeksi Fisik:</strong> ' + esc(p.Eng_Assigned_PIC || p.Eng_Approved_By || 'Engineering') + '</div>';
+                html += '<div>' + (bmInspectDept === 'Operation' ? '🏢' : '👷‍♂️') + ' <strong>Inspeksi Fisik (' + esc(bmInspectDept) + '):</strong> ' + esc(p.Eng_Assigned_PIC || p.Eng_Approved_By || bmInspectDept) + '</div>';
                 html += '<div style="font-size:10.5px;color:#64748b;margin-top:2px;">Waktu: ' + esc(p.Eng_Approved_At || '-') + '</div>';
                 if (p.Eng_Inspection_Notes) html += '<div style="font-size:11px;margin-top:3px;font-style:italic;">"' + esc(p.Eng_Inspection_Notes) + '"</div>';
                 html += '</div>';
                 html += '</div>';
 
-                // Foto Dokumentasi Lapangan dari Engineering
+                // Foto Dokumentasi Lapangan dari Engineering / Operation
                 if (p.Eng_Inspection_Photo) {
                     var bmPhotos = parsePhotoUrls(p.Eng_Inspection_Photo);
                     html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin-bottom:8px;">';
-                    html += '<div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;">📸 Dokumentasi Fisik Lapangan Engineering (' + bmPhotos.length + ' Foto):</div>';
+                    html += '<div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;">📸 Dokumentasi Fisik Lapangan ' + esc(bmInspectDept) + ' (' + bmPhotos.length + ' Foto):</div>';
                     html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">';
                     for (var bi = 0; bi < bmPhotos.length; bi++) {
                         html += '<img src="' + esc(bmPhotos[bi]) + '" style="width:58px;height:58px;object-fit:cover;border-radius:6px;border:1.5px solid #059669;cursor:pointer;" onclick="previewPermitProofPhoto(\'' + esc(bmPhotos[bi]) + '\', \'Dokumentasi Fisik Lapangan Engineering #' + p.Permit_ID + ' (' + (bi + 1) + '/' + bmPhotos.length + ')\')">';
